@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bank}
+    username: ${DB_USER:bank}
+    password: ${DB_PASSWORD:banklab}
+    hikari:
+      maximum-pool-size: 15
+  sql:
+    init:
+      mode: always
+      continue-on-error: false
+server:
+  error:
+    include-message: never

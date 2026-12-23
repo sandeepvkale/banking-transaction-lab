@@ -1,0 +1,48 @@
+<header><div class="shell"><span class="brand">Banking Transaction Lab</span><nav><a href="#accounts">Accounts</a><a href="#movement">Transfer / Pay</a><a href="#experiments">Experiments</a><a href="#history">History</a></nav></div></header>
+<main>
+ <div class="intro"><div><h1>Explore database transactions</h1><p>Java 25 · Spring Boot · PostgreSQL · Angular. Local training data only.</p></div><button class="secondary" [disabled]="busy()" (click)="execute('Balances refreshed',refresh.bind(this))">Refresh data</button></div>
+ <div role="status" aria-live="polite" class="status" [class.error]="error()">{{message()}}</div>
+ <section id="accounts"><div class="heading"><h2>Customer accounts</h2><strong>Total balance {{total() | currency:'EUR'}}</strong></div>
+  <div class="table-wrap"><table><thead><tr><th>Account</th><th>Customer</th><th>Account name</th><th class="number">Balance</th></tr></thead><tbody>
+  @for(a of accounts();track a.id){<tr><td>#{{a.id}}</td><td>{{owner(a.customerId)}}</td><td>{{a.name}}</td><td class="number">{{a.balance|currency:'EUR'}}</td></tr>}
+  @empty{<tr><td colspan="4">No accounts loaded.</td></tr>}
+  </tbody></table></div>
+  <div class="two">
+   <form (ngSubmit)="createCustomer()"><h3>New customer + account</h3><p>Parent and child in one transaction.</p>
+    <label>Customer name<input name="customerName" [(ngModel)]="customerName" required maxlength="100"></label>
+    <label>First account name<input name="accountName" [(ngModel)]="accountName" required maxlength="100"></label>
+    <button [disabled]="busy() || !customerName.trim() || !accountName.trim()">Create both</button>
+   </form>
+   <form (ngSubmit)="createAccount()"><h3>Add child account</h3><p>Foreign key links the account to an existing customer.</p>
+    <label>Customer<select name="customer" [(ngModel)]="customerId">@for(c of customers();track c.id){<option [ngValue]="c.id">{{c.name}}</option>}</select></label>
+    <label>Account name<input name="childName" [(ngModel)]="childName" required maxlength="100"></label>
+    <button [disabled]="busy() || !childName.trim()">Create account</button>
+   </form>
+  </div>
+ </section>
+ <section id="movement"><h2>Money movement</h2><p>Transfer between accounts or settle a local merchant payment. These use the same atomic debit-credit-ledger transaction.</p>
+ <form (ngSubmit)="move()">
+   <div class="fields">
+    <label>Operation<select name="kind" [(ngModel)]="kind" (ngModelChange)="setKind()"><option value="transfers">Transfer</option><option value="payments">Payment</option></select></label>
+    <label>Source<select name="source" [(ngModel)]="sourceId">@for(a of accounts();track a.id){<option [ngValue]="a.id">{{a.name}} (#{{a.id}})</option>}</select></label>
+    <label>Destination<select name="target" [(ngModel)]="targetId">@for(a of accounts();track a.id){<option [ngValue]="a.id">{{a.name}} (#{{a.id}})</option>}</select></label>
+    <label>Amount (€)<input type="number" step="0.01" min="0.01" name="amount" [(ngModel)]="amount" required></label>
+    <label>Reference<input name="ref" [(ngModel)]="reference" maxlength="100" required></label>
+   </div>
+   <label>Idempotency key (reuse to replay same operation)<div class="inline"><input name="requestId" [(ngModel)]="requestId" required><button type="button" class="secondary" (click)="newId()">New key</button></div></label>
+   <label class="check"><input type="checkbox" name="fail" [(ngModel)]="fail"> Force failure immediately after debit (Atomicity test)</label>
+   <button [disabled]="busy() || amount<=0 || sourceId===targetId || !reference.trim()">Submit movement</button>
+ </form></section>
+ <section id="experiments"><h2>Transaction experiments</h2><div class="three">
+  <article><h3>Propagation</h3><p>Watch which parent and child writes commit.</p><label>Mode<select [(ngModel)]="propagation"><option>REQUIRED</option><option>REQUIRES_NEW</option><option>NESTED</option><option value="FLAGS">Other four modes</option></select></label><button [disabled]="busy()" (click)="runPropagation()">Run propagation</button></article>
+  <article><h3>Isolation</h3><p>Read a probe before, during and after another transaction commits; compare row counts.</p><label>Level<select [(ngModel)]="isolation"><option>DEFAULT</option><option>READ_UNCOMMITTED</option><option>READ_COMMITTED</option><option>REPEATABLE_READ</option><option>SERIALIZABLE</option></select></label><button [disabled]="busy()" (click)="runIsolation()">Run isolation</button></article>
+  <article><h3>Concurrent debits</h3><p>Two requests race using the source and destination selected above. Try €700 from a fresh €1,000 account.</p><label>Amount per request (€)<input type="number" min="0.01" step="0.01" [(ngModel)]="concurrentAmount"></label><button [disabled]="busy() || concurrentAmount<=0 || sourceId===targetId" (click)="runConcurrent()">Run concurrent transfers</button></article>
+ </div>
+ @if(result()!==null){<h3>Last API result</h3><pre>{{result()|json}}</pre>}
+ </section>
+ <section id="history"><h2>Committed transaction history</h2><div class="table-wrap"><table><thead><tr><th>Time</th><th>Kind</th><th>From</th><th>To</th><th>Reference</th><th class="number">Amount</th></tr></thead><tbody>
+ @for(t of history();track t.id){<tr><td>{{t.createdAt|date:'medium'}}</td><td>{{t.kind}}</td><td>{{accountLabel(t.sourceId)}}</td><td>{{accountLabel(t.targetId)}}</td><td>{{t.reference}}</td><td class="number">{{t.amount|currency:'EUR'}}</td></tr>}@empty{<tr><td colspan="6">No committed movements yet.</td></tr>}
+ </tbody></table></div><h3>Independent attempt audit</h3><p>An attempt is not proof of a committed payment. REQUIRES_NEW records it even if the transfer rolls back.</p>
+ <div class="table-wrap"><table><thead><tr><th>Time</th><th>Operation</th><th>Detail</th></tr></thead><tbody>@for(a of audit();track a.id){<tr><td>{{a.createdAt|date:'medium'}}</td><td>{{a.operation}}</td><td>{{a.detail}}</td></tr>}@empty{<tr><td colspan="3">No attempted movements yet.</td></tr>}</tbody></table></div></section>
+</main>
+<footer>Local educational lab · Never use real financial or personal information.</footer>
